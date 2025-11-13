@@ -59,4 +59,4 @@ def update_chart(continent):
     return fig, msg
 
 if __name__ == '__main__':
-    app.run_server(debug=True)
+    app.run(debug=True)
