@@ -1,47 +1,81 @@
-# Run this app with `python app.py` and
-# visit http://127.0.0.1:8050/ in your web browser.
+# ===========================
+# Phase E1: Data Handling with dcc.Store
+# Example: Plotly GDP (Gapminder) dataset
+# ===========================
 
+from dash import Dash, dcc, html, Input, Output
+import pandas as pd
+import plotly.express as px
 
-from dash import Dash, html, dcc
+# ---------------------------
+# STEP 1: Load dataset ONCE (outside callbacks)
+# ---------------------------
+gapminder = px.data.gapminder()
 
-app = Dash()
+# ---------------------------
+# STEP 2: Initialize the Dash app
+# ---------------------------
+app = Dash(__name__)
 
+# ---------------------------
+# STEP 3: Define the layout
+# ---------------------------
 app.layout = html.Div([
-    html.Div(children=[
-        html.Label('Dropdown'),
-        dcc.Dropdown(['New York City', 'Montréal', 'San Francisco'], 'Montréal'),
+    html.H2("🌍 GDP Data Handling Example using dcc.Store"),
 
-        html.Br(),
-        html.Label('Multi-Select Dropdown'),
-        dcc.Dropdown(['New York City', 'Montréal', 'San Francisco'],
-                     ['Montréal', 'San Francisco'],
-                     multi=True),
+    html.P("Select a Country:"),
 
-        html.Br(),
-        html.Label('Radio Items'),
-        dcc.RadioItems(['New York City', 'Montréal', 'San Francisco'], 'Montréal'),
-    ], style={'padding': 10, 'flex': 1}),
+    # Store data in client memory (serialized as JSON)
+    dcc.Store(
+        id='gapminder-store',
+        data=gapminder.to_json(date_format='iso', orient='split')
+    ),
 
-    html.Div(children=[
-        html.Label('Checkboxes'),
-        dcc.Checklist(['New York City', 'Montréal', 'San Francisco'],
-                      ['Montréal', 'San Francisco']
-        ),
+    dcc.Dropdown(
+        id='country-dropdown',
+        options=[{'label': c, 'value': c} for c in gapminder['country'].unique()],
+        value='India',
+        clearable=False,
+        style={'width': '50%'}
+    ),
 
-        html.Br(),
-        html.Label('Text Input'),
-        dcc.Input(value='MTL', type='text'),
+    dcc.Graph(id='gdp-graph')
+])
 
-        html.Br(),
-        html.Label('Slider'),
-        dcc.Slider(
-            min=0,
-            max=9,
-            marks={i: f'Label {i}' if i == 1 else str(i) for i in range(1, 6)},
-            value=5,
-        ),
-    ], style={'padding': 10, 'flex': 1})
-], style={'display': 'flex', 'flexDirection': 'row'})
+# ---------------------------
+# STEP 4: Define the callback
+# ---------------------------
+@app.callback(
+    Output('gdp-graph', 'figure'),
+    Input('country-dropdown', 'value'),
+    Input('gapminder-store', 'data')
+)
+def update_graph(selected_country, stored_data):
+    # Deserialize JSON → DataFrame
+    df = pd.read_json(stored_data, orient='split')
 
+    # Filter for selected country
+    df_country = df[df['country'] == selected_country]
+
+    # Create line chart
+    fig = px.line(
+        df_country,
+        x='year',
+        y='gdpPercap',
+        color='continent',
+        title=f"GDP Per Capita for {selected_country} (1952–2007)"
+    )
+
+    fig.update_layout(
+        xaxis_title='Year',
+        yaxis_title='GDP Per Capita',
+        template='plotly_white'
+    )
+
+    return fig
+
+# ---------------------------
+# STEP 5: Run the Dash server
+# ---------------------------
 if __name__ == '__main__':
     app.run(debug=True)
